@@ -116,7 +116,7 @@ if [[ "${SKIP_RESILIENCE:-0}" != "1" ]]; then
   for _ in $(seq 1 60); do
     curl -s -H 'Accept: application/json' localhost:8761/eureka/apps/INVENTORY-SERVICE | grep -q ':8092' && break; sleep 2
   done
-  sleep 15   # let the gateway refresh its registry cache
+  sleep 20   # gateway registry fetch (5 s) + load-balancer cache (5 s)
   PORTS=$(for _ in 1 2 3 4 5 6; do curl -s -H "$KEY" "$G/api/inventory/instance" | grep -o '"port":"[0-9]*"' | grep -o '[0-9]*'; done | sort -u | tr '\n' ' ')
   record "Second inventory instance registers; gateway balances across both" "8082 8092 " "$PORTS" "round-robin via lb://INVENTORY-SERVICE"
 

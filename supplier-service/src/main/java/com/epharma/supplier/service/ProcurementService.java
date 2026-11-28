@@ -76,7 +76,7 @@ public class ProcurementService {
             rest.postForObject(INVENTORY_BATCHES,
                     new NewBatch(po.getMedicineId(), goods.batchNumber(), po.getQuantity(), goods.expiryDate(), location),
                     Map.class);
-        } catch (RestClientException e) {
+        } catch (RestClientException | IllegalStateException e) {
             throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "inventory-service unavailable: " + e.getMessage());
         }
         po.setStatus(PurchaseOrder.Status.RECEIVED);
@@ -101,7 +101,7 @@ public class ProcurementService {
             return rest.getForObject(CATALOG + id, MedicineInfo.class);
         } catch (HttpClientErrorException.NotFound e) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "Medicine " + id + " does not exist in catalog");
-        } catch (RestClientException e) {
+        } catch (RestClientException | IllegalStateException e) {
             throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "medicine-catalog-service unavailable: " + e.getMessage());
         }
     }

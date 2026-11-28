@@ -5,6 +5,9 @@ spring:
   application:
     name: api-gateway
   cloud:
+    loadbalancer:
+      cache:
+        ttl: 5s   # pick up new or removed instances quickly
     gateway:
       server:
         webflux:

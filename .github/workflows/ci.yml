@@ -59,8 +59,22 @@ jobs:
             sleep 3
           done
           [ "$n" -ge 5 ] || { echo "Services did not register"; exit 1; }
-          sleep 15   # let the gateway fetch the registry
           curl -s -H 'Accept: application/json' http://localhost:8761/eureka/apps | grep -o '"instanceId":"[^"]*"'
+
+      - name: Wait until the gateway can reach every service
+        run: |
+          K='X-API-KEY: epharma-secret-key'
+          for i in $(seq 1 40); do
+            ok=0
+            for p in /api/medicines/1 /api/inventory/medicine/1 /api/orders /api/suppliers; do
+              [ "$(curl -s -o /dev/null -w '%{http_code}' -H "$K" http://localhost:8080$p)" = 200 ] && ok=$((ok+1))
+            done
+            echo "routes ready: $ok/4"
+            [ "$ok" -eq 4 ] && break
+            sleep 3
+          done
+          [ "$ok" -eq 4 ] || { echo "Gateway routes not ready"; exit 1; }
+          sleep 12   # service-to-service registry caches refresh every 5 s
 
       - name: Run end-to-end tests through the API gateway
         id: e2e

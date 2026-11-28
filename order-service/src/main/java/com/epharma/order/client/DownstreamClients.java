@@ -31,7 +31,7 @@ public class DownstreamClients {
             return rest.getForObject(CATALOG + id, MedicineInfo.class);
         } catch (HttpClientErrorException.NotFound e) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "Medicine " + id + " does not exist in catalog");
-        } catch (RestClientException e) {
+        } catch (RestClientException | IllegalStateException e) {
             throw unavailable("medicine-catalog-service", e);
         }
     }
@@ -41,7 +41,7 @@ public class DownstreamClients {
             rest.postForObject(INVENTORY + "reserve", request, Map.class);
         } catch (HttpClientErrorException e) {
             throw new ApiException(HttpStatus.valueOf(e.getStatusCode().value()), messageOf(e));
-        } catch (RestClientException e) {
+        } catch (RestClientException | IllegalStateException e) {
             throw unavailable("inventory-service", e);
         }
     }
@@ -49,7 +49,7 @@ public class DownstreamClients {
     public void release(String orderRef) {
         try {
             rest.postForObject(INVENTORY + "release/" + orderRef, null, Map.class);
-        } catch (RestClientException e) {
+        } catch (RestClientException | IllegalStateException e) {
             throw unavailable("inventory-service", e);
         }
     }
