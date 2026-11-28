@@ -1,0 +1,117 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: api-gateway
+  cloud:
+    gateway:
+      server:
+        webflux:
+          # ---------- Routes: path predicate -> Eureka service (lb:// = client-side load balancing) ----------
+          routes:
+            - id: medicine-catalog
+              uri: lb://MEDICINE-CATALOG-SERVICE
+              predicates:
+                - Path=/api/medicines/**
+              filters:
+                - name: CircuitBreaker
+                  args:
+                    name: catalogCB
+                    fallbackUri: forward:/fallback/medicine-catalog-service
+                - name: Retry
+                  args:
+                    retries: 3
+                    methods: GET
+                    statuses: BAD_GATEWAY,SERVICE_UNAVAILABLE
+
+            - id: inventory
+              uri: lb://INVENTORY-SERVICE
+              predicates:
+                - Path=/api/inventory/**
+              filters:
+                - name: CircuitBreaker
+                  args:
+                    name: inventoryCB
+                    fallbackUri: forward:/fallback/inventory-service
+                - name: Retry
+                  args:
+                    retries: 3
+                    methods: GET
+                    statuses: BAD_GATEWAY,SERVICE_UNAVAILABLE
+
+            - id: orders
+              uri: lb://ORDER-SERVICE
+              predicates:
+                - Path=/api/orders/**
+              filters:
+                - name: CircuitBreaker
+                  args:
+                    name: orderCB
+                    fallbackUri: forward:/fallback/order-service
+
+            - id: suppliers
+              uri: lb://SUPPLIER-SERVICE
+              predicates:
+                - Path=/api/suppliers/**,/api/purchase-orders/**
+              filters:
+                - name: CircuitBreaker
+                  args:
+                    name: supplierCB
+                    fallbackUri: forward:/fallback/supplier-service
+
+          # Filters applied to every route
+          default-filters:
+            - AddResponseHeader=X-Gateway, epharma-gateway
+            - DedupeResponseHeader=Access-Control-Allow-Origin Access-Control-Allow-Credentials, RETAIN_UNIQUE
+
+          # Global CORS (front-end origin)
+          globalcors:
+            cors-configurations:
+              '[/**]':
+                allowed-origins:
+                  - "http://localhost:3000"
+                  - "http://localhost:4200"
+                allowed-methods: [GET, POST, PUT, PATCH, DELETE, OPTIONS]
+                allowed-headers: ["*"]
+                exposed-headers: [X-Correlation-Id]
+
+# Custom security setting used by ApiKeyAuthFilter (override with env var GATEWAY_API_KEY)
+gateway:
+  api-key: ${GATEWAY_API_KEY:epharma-secret-key}
+
+# Circuit-breaker tuning (Resilience4j)
+resilience4j:
+  circuitbreaker:
+    configs:
+      default:
+        sliding-window-size: 10
+        minimum-number-of-calls: 5
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 10s
+        permitted-number-of-calls-in-half-open-state: 3
+  timelimiter:
+    configs:
+      default:
+        timeout-duration: 10s
+
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka/}
+    registry-fetch-interval-seconds: 5
+  instance:
+    prefer-ip-address: true
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,gateway   # GET /actuator/gateway/routes lists live routes
+  endpoint:
+    gateway:
+      access: read-only
+
+logging:
+  level:
+    com.epharma.gateway: INFO
